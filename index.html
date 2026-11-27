@@ -1,0 +1,455 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>MUSEium · A Walk-Through Painting Gallery</title>
+<meta name="description" content="A digital museum hall of original paintings. Open the door, walk the corridor and click a painting to look closer.">
+<meta property="og:title" content="MUSEium · A Walk-Through Painting Gallery">
+<meta property="og:type" content="website">
+<meta name="theme-color" content="#3d1010">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bodoni+Moda:ital,wght@0,500;1,500&family=Figtree:wght@400;500&display=swap">
+<style>
+:root{
+  --wall:#4a1414; --wall-hi:#6a2222; --floor:#8a4a52; --brass:#c9a35a; --brass-dk:#7d5f27;
+  --paper:#f3e6d0; --ink:#f3e6d0; --muted:#c9ad98;
+  --rose-1:#e8b4a6; --rose-2:#c98a8a; --rose-3:#b76e79; --rose-4:#8a4a52;
+  --serif:"Bodoni Moda","Didot",Georgia,serif; --sans:"Figtree",system-ui,sans-serif;
+  box-sizing:border-box; padding-top:env(safe-area-inset-top,0px); padding-bottom:env(safe-area-inset-bottom,0px);
+}
+*,*::before,*::after{box-sizing:inherit}
+html{height:100%;scroll-padding-top:env(safe-area-inset-top,0px)}
+body{margin:0;height:100%;background:var(--floor);color:var(--ink);font-family:var(--sans);overflow:hidden}
+button{font:inherit;color:inherit;cursor:pointer}
+:focus-visible{outline:3px solid var(--brass);outline-offset:4px}
+
+.bar{position:fixed;left:0;right:0;top:0;height:3px;z-index:5;background:rgba(0,0,0,.35)}
+.bar i{display:block;height:100%;width:0;background:var(--brass)}
+.top{position:fixed;top:env(safe-area-inset-top,0px);left:0;right:0;z-index:4;display:flex;justify-content:space-between;align-items:center;padding:14px 28px;pointer-events:none;font-size:.85rem;color:var(--muted)}
+.right{display:flex;align-items:center;gap:16px;pointer-events:auto}
+.exit{background:rgba(26,7,7,.6);border:1px solid var(--brass);padding:7px 14px;border-radius:2px;font-size:.85rem;color:var(--ink)}
+.exit:hover{background:var(--brass);color:#2a1410}
+
+/* logo (top left) */
+.logo{display:flex;align-items:center;gap:10px;pointer-events:auto;color:var(--ink);text-decoration:none;font-family:var(--serif);font-size:1.3rem}
+.logo span,.sign span{display:flex}
+.logo img{height:40px;width:auto;display:block}
+.sign img{height:clamp(46px,9vw,68px);width:auto;display:block}
+
+/* ---------- cover / entrance ---------- */
+.gate{position:fixed;inset:0;z-index:10;display:grid;place-items:center;overflow:hidden;
+  background:linear-gradient(rgba(21,5,5,.55),rgba(21,5,5,.2) 45%,rgba(21,5,5,.7)),url(cover-bg.jpg) center/cover no-repeat,#3d1010}
+.gate.gone{display:none}
+.gate::after{content:"";position:absolute;left:0;right:0;bottom:0;height:14vh;background:#120404;border-top:2px solid #2a0d0d}
+.front{position:relative;z-index:1;width:min(440px,88vw);text-align:center;transform:scale(var(--s,1));transform-origin:50% 66%}
+.sign{display:flex;align-items:center;justify-content:center;gap:14px;font-family:var(--serif);font-size:clamp(1.7rem,5vw,2.5rem);margin-bottom:16px;text-shadow:0 2px 12px rgba(0,0,0,.6)}
+.pedi{height:48px;background:#2e0d0d;clip-path:polygon(0 100%,50% 0,100% 100%)}
+.body{display:flex;justify-content:space-between;align-items:flex-end;padding:0 16px;height:330px;background:#2a0a0a;box-shadow:inset 0 0 0 3px #3d1515,0 24px 50px rgba(0,0,0,.55)}
+.col{width:28px;height:300px;background:linear-gradient(90deg,#4a1818,#8a3a3a 50%,#3a1212)}
+.steps{margin:0 -4%;height:10px;background:#3a1414;box-shadow:0 10px 0 -1px #2a0d0d,0 20px 0 -2px #1d0808}
+.cue{margin:34px 0 0;color:var(--ink);text-shadow:0 2px 10px rgba(0,0,0,.7)}
+
+.door{position:relative;width:min(206px,50vw);height:300px;padding:0;border:0;border-radius:103px 103px 0 0;
+  background:radial-gradient(ellipse at 50% 100%,#ffe3a0,#f0a850 55%,#8c3a1a);perspective:900px;
+  box-shadow:0 0 0 6px var(--brass-dk),0 0 0 9px #3d1515}
+.leaf{position:absolute;top:0;bottom:0;width:50%;background:linear-gradient(90deg,#5b1a1a,#7a2828);
+  box-shadow:inset 0 0 0 6px #4a1414,inset 0 0 0 8px rgba(201,163,90,.35);transition:transform 1.2s cubic-bezier(.5,0,.2,1)}
+.leaf.l{left:0;transform-origin:left center;border-radius:103px 0 0 0}
+.leaf.r{right:0;transform-origin:right center;border-radius:0 103px 0 0}
+.leaf::after{content:"";position:absolute;top:55%;width:10px;height:10px;border-radius:50%;background:var(--brass)}
+.leaf.l::after{right:10px}.leaf.r::after{left:10px}
+.door:hover .leaf.l{transform:rotateY(-12deg)}
+.door:hover .leaf.r{transform:rotateY(12deg)}
+.gate.open .leaf.l{transform:rotateY(-112deg)}
+.gate.open .leaf.r{transform:rotateY(112deg)}
+.gate.zoom{opacity:0;transition:opacity .8s ease-in .15s}
+.gate.zoom .front{transform:scale(9);transition:transform .95s ease-in}
+
+/* ---------- the hall (rose gold floor) ---------- */
+.hall{height:100%;display:flex;align-items:center;gap:clamp(70px,9vw,150px);padding:0 14vw 20vh 8vw;overflow-x:auto;overflow-y:hidden;outline:none;
+  background:
+   linear-gradient(to bottom,transparent 0 79%,rgba(0,0,0,.35) 79% 79.6%,var(--brass-dk) 79.6% 80%,transparent 80%),
+   linear-gradient(to bottom,var(--wall-hi) 0,var(--wall) 40%,#3a0f0f 79.5%,var(--rose-1) 80%,var(--rose-2) 88%,var(--rose-3) 95%,var(--rose-4) 100%);
+  scrollbar-width:none}
+.hall::-webkit-scrollbar{display:none}
+
+.light{position:fixed;inset:0;z-index:3;pointer-events:none;
+  background:radial-gradient(circle 34vmax at var(--x,50%) var(--y,40%),transparent 0,rgba(10,2,2,.18) 45%,rgba(10,2,2,.72) 100%)}
+
+.intro{flex:none;width:min(34rem,80vw)}
+.intro h1{font-family:var(--serif);font-weight:500;font-size:clamp(3.4rem,9vw,7rem);line-height:.95;margin:0 0 1.2rem;letter-spacing:-.01em}
+.intro h1 em{font-style:italic;color:var(--brass)}
+.intro p{max-width:30rem;line-height:1.65;color:var(--muted);margin:0 0 .8rem}
+.hint{display:inline-block;margin-top:.8rem;color:var(--ink);border-bottom:1px solid var(--brass);padding-bottom:3px}
+
+/* one painting + its character, side by side in a row.
+   The character is in normal flow, so it always stays beside the painting
+   and can never overlap it or its title. */
+.work{flex:none;display:flex;align-items:flex-end;gap:clamp(10px,2vw,28px)}
+.pic{display:flex;flex-direction:column;align-items:center;background:none;border:0;padding:0;text-align:center;order:2}
+.pic img{display:block;height:min(46vh,430px);width:auto;filter:drop-shadow(0 22px 24px rgba(0,0,0,.6));transition:transform .25s}
+.pic:hover img,.pic:focus-visible img{transform:translateY(-6px)}
+.plaque{margin-top:18px;padding:9px 16px;background:linear-gradient(#e9dcc3,#cdbb98);color:#2a1410;font-size:.78rem;line-height:1.4;box-shadow:0 3px 8px rgba(0,0,0,.45);min-width:11rem;max-width:min(17rem,70vw)}
+.plaque strong{display:block;font-family:var(--serif);font-weight:500;font-size:1.02rem}
+
+/* character: stands on the floor to the left of its painting */
+.char{--h:clamp(240px,40vh,430px);order:1;flex:none;height:var(--h);max-width:30vw;margin-bottom:-12vh;
+  background:none;border:0;padding:0;transition:transform .2s}
+.char img{display:block;height:100%;width:auto;max-width:100%;object-fit:contain;pointer-events:none;filter:drop-shadow(0 10px 10px rgba(0,0,0,.55))}
+.char:hover,.char:focus-visible{transform:translateY(-6px)}
+
+.end{flex:none;width:20rem;font-family:var(--serif);font-style:italic;font-size:1.6rem;color:var(--muted);line-height:1.3}
+
+/* dialogs */
+dialog{border:0;padding:0;background:none;color:var(--ink);max-width:min(94vw,1000px);width:100%;overflow:visible}
+dialog::backdrop{background:rgba(14,3,3,.92)}
+.look{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:clamp(20px,4vw,48px);align-items:center;max-height:92dvh}
+.look img{display:block;max-height:80vh;max-width:100%;width:auto;height:auto;margin:0 auto;filter:drop-shadow(0 20px 30px rgba(0,0,0,.6))}
+.look h2,.card h2{font-family:var(--serif);font-weight:500;font-size:clamp(1.7rem,3.6vw,2.6rem);margin:0 0 .4rem;line-height:1.08}
+.meta{color:var(--brass);margin:0 0 1rem}
+.meta a{color:var(--ink);text-decoration:underline;text-underline-offset:3px;word-break:break-all}
+.meta a:hover,.meta a:focus-visible{color:#fff;text-decoration-color:var(--brass)}
+
+/* text boxes: header and buttons stay put, the middle scrolls */
+.lbox,.cbox{display:flex;flex-direction:column;min-height:0}
+.lbox{max-height:min(80vh,660px)}
+.cbox{max-height:min(74vh,600px)}
+.scroll{flex:1 1 auto;min-height:0;overflow-y:auto;padding-right:12px;margin-bottom:1.2rem;overscroll-behavior:contain;
+  scrollbar-width:thin;scrollbar-color:var(--brass-dk) transparent;-webkit-overflow-scrolling:touch}
+.scroll::-webkit-scrollbar{width:6px}
+.scroll::-webkit-scrollbar-thumb{background:var(--brass-dk);border-radius:3px}
+.scroll p{margin:0 0 1rem;line-height:1.7;color:var(--muted)}
+.scroll p:last-child{margin-bottom:0}
+.nav{display:flex;gap:10px;flex-wrap:wrap}
+.nav button{background:none;border:1px solid var(--brass);padding:9px 16px;border-radius:2px}
+.nav button:hover{background:var(--brass);color:#2a1410}
+
+/* character info card: shows the portrait, big */
+#info{max-width:min(94vw,1000px)}
+.card{display:grid;grid-template-columns:minmax(240px,390px) minmax(0,1fr);gap:32px;align-items:center;padding:28px;max-height:92dvh;
+  background:linear-gradient(#3a0f0f,#2a0a0a);border:1px solid var(--brass-dk);box-shadow:0 0 0 4px #1a0707,0 30px 60px rgba(0,0,0,.6)}
+.card img{display:block;width:100%;max-height:72vh;object-fit:contain;filter:drop-shadow(0 16px 22px rgba(0,0,0,.6))}
+.card h2{font-size:clamp(1.8rem,4vw,2.4rem)}
+
+@media(max-height:640px){.gate{--s:.78}}
+@media(max-width:800px){
+  body{overflow:auto}
+  .hall{height:auto;min-height:100%;flex-direction:column;align-items:center;overflow:visible;padding:90px 20px 90px;gap:90px;
+    background:linear-gradient(var(--wall-hi),var(--wall) 30%,#3a0f0f 70%,var(--rose-3))}
+  /* phones: character still stands beside the painting, both shrink to fit */
+  .work{width:100%;max-width:520px;justify-content:center;gap:12px}
+  .pic{min-width:0}
+  .pic img{height:auto;width:min(50vw,300px)}
+  .plaque{min-width:0;max-width:min(50vw,300px);padding:8px 10px}
+  .char{--h:clamp(110px,30vw,190px);max-width:28vw;margin-bottom:-24px}
+  .light{background:radial-gradient(circle at 50% 30%,transparent 40%,rgba(10,2,2,.45))}
+  /* on phones the whole card scrolls */
+  .look{grid-template-columns:1fr;overflow-y:auto}
+  .look img{max-height:44vh}
+  .lbox,.cbox{max-height:none}
+  .scroll{overflow:visible;padding-right:0}
+  .card{grid-template-columns:1fr;justify-items:center;text-align:center;overflow-y:auto;padding:20px}
+  .card img{width:auto;max-width:80%;max-height:46vh}
+  .cbox{width:100%}
+  .scroll{text-align:left}
+  .nav{justify-content:center}
+  .end{width:auto;text-align:center}
+}
+@media(max-width:520px){#count{display:none}}
+@media(prefers-reduced-motion:reduce){.pic img,.leaf,.char{transition:none}}
+</style>
+</head>
+<body>
+
+<!-- Cover / entrance -->
+<div class="gate" id="gate">
+  <div class="front">
+    <div class="sign"><span data-logo></span>MUSEium</div>
+    <div class="pedi"></div>
+    <div class="body">
+      <div class="col"></div>
+      <button class="door" id="door" type="button" aria-label="Open the door and enter the museum">
+        <span class="leaf l"></span><span class="leaf r"></span>
+      </button>
+      <div class="col"></div>
+    </div>
+    <div class="steps"></div>
+    <p class="cue">Select the door to enter</p>
+  </div>
+</div>
+
+<div class="bar"><i id="prog"></i></div>
+<div class="top">
+  <a class="logo" href="#" aria-label="MUSEium, back to the start of the hall"><span data-logo></span>MUSEium</a>
+  <div class="right">
+    <span id="count"></span>
+    <button class="exit" id="exit" type="button">Back to cover</button>
+  </div>
+</div>
+
+<main class="hall" id="hall" tabindex="-1" aria-label="Painting gallery">
+  <section class="intro">
+    <h1>Walk the <em>hall.</em></h1>
+    <p>Seven paintings hang on this wall. Scroll, drag, or use the arrow keys to walk along the corridor, and move your cursor to light up the canvases.</p>
+    <p>Select a painting to read its story, or select the person standing beside it to meet the artist.</p>
+    <span class="hint">Scroll to begin</span>
+  </section>
+  <div class="end">The hall ends here. Come back soon; new paintings are hung often.</div>
+</main>
+
+<div class="light" id="light" aria-hidden="true"></div>
+
+<!-- Painting details -->
+<dialog id="lb" aria-label="Painting details">
+  <div class="look">
+    <img id="lbImg" alt="">
+    <div class="lbox">
+      <h2 id="lbT"></h2>
+      <p class="meta" id="lbM"></p>
+      <div class="scroll" id="lbD" tabindex="0" aria-label="Painting description"></div>
+      <div class="nav">
+        <button id="prev" aria-label="Previous painting">Previous</button>
+        <button id="next" aria-label="Next painting">Next</button>
+        <button id="close">Close</button>
+      </div>
+    </div>
+  </div>
+</dialog>
+
+<!-- Character info -->
+<dialog id="info" aria-label="About this person">
+  <div class="card">
+    <img id="cImg" alt="">
+    <div class="cbox">
+      <h2 id="cName"></h2>
+      <p class="meta" id="cSocial"></p>
+      <div class="scroll" id="cBio" tabindex="0" aria-label="Biography"></div>
+      <div class="nav">
+        <button id="cSee">See this painting</button>
+        <button id="cClose">Close</button>
+      </div>
+    </div>
+  </div>
+</dialog>
+
+<script>
+/* ---- Logo (QCU) ---- */
+const LOGO='<img src="logo.png" alt="">';
+document.querySelectorAll("[data-logo]").forEach(e=>e.innerHTML=LOGO);
+
+/* ---- Characters: one per painting, in the same order as WORKS.
+   img     = the small standing character in the hall
+   photo   = the framed portrait shown when you click the character
+   socials = two accounts: name = text people see, url = where it goes
+             (for an email use url:"mailto:you@gmail.com")
+   Leave a blank line between paragraphs in the bio. ---- */
+const CHARS=[
+ {img:"file:///C:/Users/ruth%20labaco/OneDrive/Documents/Lyka%20Tupas_College/Untitled%20design%20(1).svg",photo:"file:///C:/Users/ruth%20labaco/OneDrive/Documents/Lyka%20Tupas_College/Untitled%20design%20(8).svg",name:"Lyka ",
+  socials:[{name:"@_avocadie_",url:"https://www.instagram.com/_avocadie_/"},{name:"@avocadie",url:"https://www.tiktok.com/@avocadie?_r=1&_t=ZS-9BgrSvSraCa"}],
+  bio:`I have no talents before and it’s one of my insecurity. But, when pandemic came, I discovered my love for Art. My journey started on pandemic and I can now call my self an Artist. Art have a great impact in my life, it gives me confidence to share and to socialize, and it’s the reason why this is who I am. I am exploring different kind of arts like painting, sculpting, digital art, videography/edits, and more. I’m also learning different styles and techniques in Art and also I’m doing commissions.`},
+ {img:"file:///C:/Users/ruth%20labaco/OneDrive/Documents/Lyka%20Tupas_College/Untitled%20design.svg",photo:"file:///C:/Users/ruth%20labaco/OneDrive/Documents/Lyka%20Tupas_College/Untitled%20design%20(13).svg",name:"JV Va",
+  socials:[{name:"@isw_jeybii",url:"https://www.instagram.com/isw_jeybii?lqvp=aTUzYnc5Y3IxeG0%3D&fbclid=IwY2xjawVzentleHRuA2FlbQIxMABwZG9mBWJyaWQRMUNtSjhWeGxoMWNjOVEzTm5zcnRjBmFwcF9pZBAyMjIwMzkxNzg4MjAwODkyAAEf7Pm9tO5HIort8NRbJBczGbPYbLE503feERIPxl_mJe3ae9D58ofpgODWq3A_aem_Ro0oqSsYrpjZ_0H_TfcA_A"},{name:"@sinigangnaisaww",url:"https://www.tiktok.com/@sinigangnaisaww?_r=1&_t=ZS-9Bgtc3CbPYz&fbclid=IwY2xjawVzen5leHRuA2FlbQIxMABwZG9mBWJyaWQRMUNtSjhWeGxoMWNjOVEzTm5zcnRjBmFwcF9pZBAyMjIwMzkxNzg4MjAwODkyAAEf7Pm9tO5HIort8NRbJBczGbPYbLE503feERIPxl_mJe3ae9D58ofpgODWq3A_aem_Ro0oqSsYrpjZ_0H_TfcA_A"}],
+  bio:`I am a first-year college student. Back then, I loved painting sceneries like mountains, skies, and quiet places that made me feel calm. But when the pandemic came, I stopped painting.
+
+I am not very good at painting, and I know that. Still, my love for art never left. I truly appreciate paintings that show love, frustration, and every feeling, all without a single word.
+
+Even so, I keep coming back to art, whether by looking at paintings or slowly trying again.
+
+I may not be an artist, but I deeply appreciate the works of artists who pour their feelings into every canvas. Every painting I see reminds me that emotions can be shared in beautiful ways.`},
+ {img:"file:///C:/Users/ruth%20labaco/OneDrive/Documents/Lyka%20Tupas_College/Untitled%20design%20(4).svg",photo:"file:///C:/Users/ruth%20labaco/OneDrive/Documents/Lyka%20Tupas_College/Untitled%20design%20(12).svg",name:"e",
+  socials:[{name:"@prndnna_",url:"https://www.instagram.com/prndnna_"},{name:"@iaynx",url:"https://www.tiktok.com/@iaynx_"}],
+  bio:`I’m a jolly and cheerful girl who loves finding happiness in the simplest things. I’m a fan of Marvel movies, K-dramas, arts, and anything that involves love, creativity, and beautiful stories. I enjoy expressing myself through art, appreciating little moments, and discovering new things that make life more interesting.
+
+I’m someone who believes that life doesn’t always have to be grand to be beautiful. Sometimes, the smallest moments create the happiest memories.
+
+I also enjoy spending time with myself, exploring my own interests, and doing things that make me happy. I may be a little random sometimes, but I love having fun and making ordinary days memorable. I believe that everyone has their own way of enjoying life, and I’m simply here to embrace mine, grow at my own pace, and create a life filled with stories worth remembering.
+
+“It’s fine to fake it until you make it, until you do, until it’s true.” - Taylor Swift`},
+ {img:"file:///C:/Users/ruth%20labaco/OneDrive/Documents/Lyka%20Tupas_College/Untitled%20design%20(3).svg",photo:"file:///C:/Users/ruth%20labaco/OneDrive/Documents/Lyka%20Tupas_College/Untitled%20design%20(9).svg",name:"J",
+  socials:[{name:"@jzasm",url:"https://www.instagram.com/jzasm?dmpr=azdqZ2w0eDcweHF0&fbclid=IwY2xjawVze2lleHRuA2FlbQIxMABwZG9mBWJyaWQRMUNtSjhWeGxoMWNjOVEzTm5zcnRjBmFwcF9pZBAyMjIwMzkxNzg4MjAwODkyAAEfuSqn5BANbe5ivHff8fMbGz86B7gBB8NuHcpFd4RxVNn8HnQqzmTGiXpA-UQ_aem_t0xYSD4r03B0hzdsA_oDEg"},{name:"@jzasm_",url:"https://www.tiktok.com/@jzasm_?_r=1&_t=ZS-9Bgtt5OJEQ9&fbclid=IwY2xjawVze2xleHRuA2FlbQIxMABwZG9mBWJyaWQRMUNtSjhWeGxoMWNjOVEzTm5zcnRjBmFwcF9pZBAyMjIwMzkxNzg4MjAwODkyAAEf2Q5BCXil1bI7iuBWTFqLJTeD2UChm4pSbDH5AW5bdEoETJXY4ukjCG_zP6A_aem_nS69CiKlpQ9PTIaTKyfTcA"}],
+  bio:`I am an aspiring member in love with drawing and sketches. Growing up, I always admired art and dreamed of developing my own creative skills. Art was never just a hobby. It was a skill I deeply aspired to have, a way to express emotions, thoughts, and feelings through drawing. Having aphantasia makes it difficult for me to visualize anything in my mind and I would rely often on references when drawing.
+
+However, for now I could only dream and hope for that day. Which life inevitable led me down in a different path. Currently in Information Technology, where much of my time was learning, understanding technical subjects and basic programming. This year, I slowly drifted away from sketching, and left behind the devotion on art I still hope to develop. For now I can only dream of becoming creative, that one day I discover the skills of an artist.`},
+ {img:"file:///C:/Users/ruth%20labaco/OneDrive/Documents/Lyka%20Tupas_College/Untitled%20design%20(2).svg",photo:"file:///C:/Users/ruth%20labaco/OneDrive/Documents/Lyka%20Tupas_College/Untitled%20design%20(11).svg",name:"o",
+  socials:[{name:"@jhorwennaruuu",url:"https://www.instagram.com/jhorwennaruuu?hvrq=bnhzcGV1ZHhyc2Ru&fbclid=IwY2xjawVzey9leHRuA2FlbQIxMABwZG9mBWJyaWQRMUNtSjhWeGxoMWNjOVEzTm5zcnRjBmFwcF9pZBAyMjIwMzkxNzg4MjAwODkyAAEf-CXgESkApic6S4qUIx0NMcmet93-B8qVnD9wKXKfw5hRgi3T7aa7TVXmJXQ_aem_VPzGiygUJx8g4_YaujbtVg"},{name:"@shiniestaraw",url:"https://www.tiktok.com/@shiniestaraw?_r=1&_t=ZS-9BgtUqxTkw9&fbclid=IwY2xjawVzezNleHRuA2FlbQIxMABwZG9mBWJyaWQRMUNtSjhWeGxoMWNjOVEzTm5zcnRjBmFwcF9pZBAyMjIwMzkxNzg4MjAwODkyAAEftW69-s6a22mS7oqN17YCFtpdl_78aUJ9xXBArrpraKX3CItLXIHMN2nnEGc_aem_Ed7lO8bRyyyEu6iTAcBpSA"}],
+  bio:`I’m Jerwin, a self-taught artist whose love for creating started long before I knew where life would take me. Art was never just a pastime—it was how I made sense of the world, worked through my thoughts, and discovered parts of who I am.
+
+Starting out as a first-year IT student has kept me busy learning, building, and solving technical problems, which naturally pulled me away from painting for a while. Still, the urge to create never really went away, and coming back to art reminded me that passion waits for the right moment—teaching me how to feel and connect while tech sharpens how I think.
+
+Now, I’m bringing both sides together. This collection is a look at rediscovering a passion I once put on pause, using art to share feelings and stories that are hard to put into words and make people feel seen.`},
+ {img:"file:///C:/Users/ruth%20labaco/OneDrive/Documents/Lyka%20Tupas_College/Untitled%20design%20(6).svg",photo:"file:///C:/Users/ruth%20labaco/OneDrive/Documents/Lyka%20Tupas_College/Untitled%20design%20(14).svg",name:"Aes",
+  socials:[{name:"@ae.mraa",url:"https://www.instagram.com/ae.mraa?jplx=czkzN3g2emlmdXl1&fbclid=IwY2xjawVzePNleHRuA2FlbQIxMABwZG9mBWJyaWQRMUNtSjhWeGxoMWNjOVEzTm5zcnRjBmFwcF9pZBAyMjIwMzkxNzg4MjAwODkyAAEf2Q5BCXil1bI7iuBWTFqLJTeD2UChm4pSbDH5AW5bdEoETJXY4ukjCG_zP6A_aem_nS69CiKlpQ9PTIaTKyfTcA"},{name:"@ae.mraa",url:"https://www.tiktok.com/@ae.mraa?_r=1&_t=ZS-9BgsbM8mnOW&fbclid=IwY2xjawVzeX9leHRuA2FlbQIxMABwZG9mBWJyaWQRMUNtSjhWeGxoMWNjOVEzTm5zcnRjBmFwcF9pZBAyMjIwMzkxNzg4MjAwODkyAAEflh6qNFCQNci-XGwyw2CqGtKiukm0k5UGxA__Tbin8lqEpUi1Dk2P1NOJ1xo_aem_eWE15Bng1Y6Pc_czgGd3Yw"}],
+  bio:`I am someone who enjoys expressing creativity through art, even though drawing is not something I consider myself an expert at. I may not have professional skills or experience, but I believe that everyone has their own way of expressing ideas and emotions.
+
+For me, creating art is an opportunity to explore my imagination, try something new, and express myself in ways that words sometimes cannot.
+
+I believe that art is not always about perfection or talent. It is also about creativity, effort, and the willingness to turn an idea into something meaningful.
+
+Some things are meaningful enough even when they remain unseen by others.`},
+ {img:"file:///C:/Users/ruth%20labaco/OneDrive/Documents/Lyka%20Tupas_College/Untitled%20design%20(5).svg",photo:"file:///C:/Users/ruth%20labaco/OneDrive/Documents/Lyka%20Tupas_College/Untitled%20design%20(10).svg",name:"PSia",
+  socials:[{name:"@ilove whoeverinventedbiscoff",url:"https://www.instagram.com/ilovewhoeverinventedbiscoff?avpt=ZW1iazBxODhsYzE3&fbclid=IwY2xjawVzecRleHRuA2FlbQIxMABwZG9mBWJyaWQRMUNtSjhWeGxoMWNjOVEzTm5zcnRjBmFwcF9pZBAyMjIwMzkxNzg4MjAwODkyAAEf-CXgESkApic6S4qUIx0NMcmet93-B8qVnD9wKXKfw5hRgi3T7aa7TVXmJXQ_aem_VPzGiygUJx8g4_YaujbtVge"},{name:"@1308kju",url:"https://www.tiktok.com/@1308kju?_r=1&_t=ZS-9BgtSgDzVh7&fbclid=IwY2xjawVzechleHRuA2FlbQIxMABwZG9mBWJyaWQRMUNtSjhWeGxoMWNjOVEzTm5zcnRjBmFwcF9pZBAyMjIwMzkxNzg4MjAwODkyAAEfY9dGzSYaEgypBIB-_rtg9a7MDRtoTD2aeBnLd4jru6Yg_OjqySEHiUK2-VI_aem_5a0IL8p-dLOwwlmXzOyCRw"}],
+  bio:`I have always been fond of writing. I like putting my thoughts into words, whether it’s through poems, little essays, diary entries, or even simple sentences that mean a lot to me. Writing is just my way of understanding things I cannot easily explain out loud.
+
+I’m a curious person. I enjoy learning about different things, asking questions, and exploring ideas, especially when they give me a new perspective on life. I find beauty in literature, science, history, art, and even in the smallest details of everyday experiences.
+
+I think I’m someone who feels things deeply and tends to overthink more than necessary, but I also think that’s part of what makes me appreciate the world the way I do. I like creating things, expressing myself, and finding meaning in experiences, even the ordinary ones.
+
+I may not have everything figured out yet, and I’m still discovering what I truly want to become. But I hope to keep learning, writing, creating, and becoming someone who never loses her curiosity. More than anything, I want to live a life where I can keep finding reasons to wonder about things.`}
+];
+
+/* ---- Paintings, in the order they hang. Leave a blank line between paragraphs. ---- */
+const WORKS=[
+ {img:"painting1.webp",t:"Who am I",m:"Acrylic on Canvas",d:`The painting shows who am I. I made this painting to show who is Lyka or who am I. The photo was taken in my hometown in Quezon Province, I was riding a carousel, and it was the happiest smile picture of me.
+
+Then on the right side, shows my love for lavenders and mirrors and chocolates. I love to look at myself on the mirror and my favorite color is lavender because it brightens me and it’s calming and demure at the same time.
+
+Below, you can see some sketch and those are my drawing when I was a kid. So the tree was my drawing for my crush, he likes to draw and I wanted to make him see that I can also draw, I want him praise me for that tree drawing.
+
+Next on the left side, where you see an avocado pillow, his name is avocadie and I bought him with my own money, so basically it was my first time buy something expensive for myself and I treasure him for that. Fan fact, I use his name for all of my socials. Lastly is the drawing pallet. It’s my pallet when I painted that, so I just want to highlight my love for Art and how it is part of my life.`},
+ {img:"painting2.webp",t:"And in Every Other Universe, It Does End well",m:"Acrylic on Canvas",d:`This painting is about two people who just kept finding their way back to each other.
+
+The seagull flying over the sea with a rose is how he loved her, never stopping, even from far away. Through all the time they spent apart, he stayed consistent and never gave up on her. Every little reminder of his love was like that rose, carried across the water until it reached her.
+
+The waves rolling are how these two drifted apart and then came back on a random, ordinary day. Just two hearts that remembered the way home, the same way the tide always returns to the shore.
+
+Not long after, he moved abroad. They’re far apart now, but it feels different this time. Over on the shore, a couple walks hand in hand, because this time they’re choosing each other again, no matter the miles. They know the distance is real, but so is what they have.
+
+In this universe, their story ends well.`},
+ {img:"painting3.webp",t:"The Beauty of Filipino Heritage",m:"Acrylic on Canvas",d:`The painting shows a woman wearing traditional Filipino clothing, surrounded by people wearing colorful traditional costumes. The bright colors, especially yellow, red, green, and blue, represent the richness and vibrance of Filipino culture. The woman in the center symbolizes Filipino pride. The painting reminds us to appreciate our traditions and cultural heritage.`},
+ {img:"painting4.webp",t:"Beyond the Glimpse of Silence",m:"Acrylic on Canvas",d:`A silent gaze, filled with hope and the desire to reach beyond what seems possible.
+
+Sometimes, our eyes speak for themselves. A person may appear distant, cold, or emotionless, yet behind that silent expression lies a world of dreams, feelings, and words left unspoken.
+
+Perhaps silence has become a wall of protection against prejudice, judgment, and the trauma she has experienced. Perhaps looking away is not a sign of weakness, but a reflection of her strength to face the challenges ahead.
+
+We often limit ourselves to what is simple, familiar, and convenient. But there are more opportunities beyond what we have already seen. Sometimes, we simply haven’t explored enough to discover the hobbies, interests, and abilities we never knew we had.
+
+Sometimes, the quietest gaze carries the greatest hope for what lies beyond.`},
+ {img:"painting5.webp",t:"Vailed Misery",m:"Digital Art",d:`This painting is about holding on, even when life gives you every reason to let go. The woman holding onto the bamboo represents a person who is going through a difficult time but continues to hold on despite everything. For me, the way she embraces the bamboo shows how sometimes we desperately cling to something just to keep ourselves together. Her smile represents how we sometimes pretend to be okay even when we are hurting inside. I want people to see that suffering is not always obvious. Sometimes, the people who look fine are the ones silently carrying the heaviest pain.`},
+ {img:"painting6.webp",t:"Soul Within Me",m:"Acrylic on Canvas",d:`The painting represents the struggles and emotional battles that a person experiences in life. The dark figure symbolizes the inner pain and suffering that someone may carry, while the flames represent the challenges, anger, and difficulties they face. For me, this artwork shows that everyone has their own battles within themselves, even if those struggles are not always visible to others. It reminds us that behind every person, there may be emotions and pain that they cannot easily express.`},
+ {img:"painting7.webp",t:"Somewhere Below the Surface",m:"Acrylic on Canvas",d:`I wonder if this is what it means to find comfort in your own company. To have so much going on around you, yet somehow find a way to make a little room for yourself in the middle of it all. I’ve always thought that the world could be a little too much sometimes. Too many things happening, too many things to think about, too many things that I don’t even know what to do with. And I don’t think I want to have an answer for everything.
+
+Sometimes I just want to be left alone with my thoughts. Not because I’m unhappy, not because I have something to run away from, but because I like having a little world that belongs only to me. Somewhere I can think without being interrupted, feel without having to explain myself, and exist without worrying about how I’m being perceived.
+
+I think that’s what I see in this painting. It’s almost like being underwater while the rest of the world carries on above you. Everything keeps moving, but for once, you don’t feel the need to move with it. You just let yourself be there. And maybe that’s enough.
+
+I don’t know. Maybe I’m just learning that I don’t have to be everywhere, know everything, or give a piece of myself to everything that happens. There’s a whole person inside me that I’d like to get to know, too.
+
+And perhaps, while the world keeps looking for me, I’ll be here, learning how to find myself.`}
+];
+
+/* turns text with blank lines into separate paragraphs inside an element */
+function fill(el,text){
+  el.replaceChildren(...text.trim().split(/\n\s*\n/).map(t=>{const p=document.createElement("p");p.textContent=t.trim();return p}));
+  el.scrollTop=0;
+}
+
+/* ---- build the hall: each painting gets its own character ---- */
+const hall=document.getElementById("hall"),end=hall.querySelector(".end");
+WORKS.forEach((p,i)=>{
+  const C=CHARS[i%CHARS.length];
+  const el=document.createElement("div");
+  el.className="work";
+  el.innerHTML=
+   `<button class="pic" type="button" aria-label="View ${p.t}"><img src="${p.img}" alt="${p.t}"><div class="plaque"><strong>${p.t}</strong>${p.m}</div></button>`+
+   `<button class="char" type="button" aria-label="Meet ${C.name}"><img src="${C.img}" alt=""></button>`;
+  el.querySelector(".pic").onclick=()=>open(i);
+  el.querySelector(".char").onclick=()=>meet(i);
+  hall.insertBefore(el,end);
+});
+
+/* ---- cover: open the door / go back ---- */
+const gate=document.getElementById("gate"),door=document.getElementById("door");
+const mo=matchMedia("(prefers-reduced-motion:reduce)").matches?0:1;
+hall.inert=true;
+door.onclick=()=>{
+  if(gate.classList.contains("open"))return;
+  gate.classList.add("open");
+  setTimeout(()=>gate.classList.add("zoom"),1000*mo+50);
+  setTimeout(()=>{gate.classList.add("gone");hall.inert=false;hall.focus({preventScroll:true})},1900*mo+100);
+};
+document.getElementById("exit").onclick=()=>{
+  [lb,info].forEach(d=>{if(d.open)d.close()});
+  hall.inert=true;hall.scrollLeft=0;scrollTo(0,0);
+  gate.classList.remove("gone","zoom","open");
+  door.focus();progress();
+};
+
+/* ---- sideways walking ---- */
+const prog=document.getElementById("prog"),count=document.getElementById("count");
+hall.addEventListener("wheel",e=>{
+  if(innerWidth>800&&Math.abs(e.deltaY)>Math.abs(e.deltaX)){hall.scrollLeft+=e.deltaY;e.preventDefault()}
+},{passive:false});
+let drag=null;
+hall.addEventListener("pointerdown",e=>{if(e.pointerType==="mouse"&&innerWidth>800)drag={x:e.clientX,s:hall.scrollLeft,m:false}});
+addEventListener("pointermove",e=>{
+  if(drag&&Math.abs(e.clientX-drag.x)>6){drag.m=true;hall.scrollLeft=drag.s-(e.clientX-drag.x)}
+});
+addEventListener("pointerup",()=>{setTimeout(()=>drag=null)});
+hall.addEventListener("click",e=>{if(drag&&drag.m){e.stopPropagation();e.preventDefault()}},true);
+function progress(){
+  const d=innerWidth>800;
+  const max=d?hall.scrollWidth-hall.clientWidth:document.documentElement.scrollHeight-innerHeight;
+  const v=d?hall.scrollLeft:scrollY;
+  prog.style.width=(max>0?v/max*100:0)+"%";
+}
+hall.addEventListener("scroll",progress);addEventListener("scroll",progress);addEventListener("resize",progress);progress();
+count.textContent=WORKS.length+" paintings";
+
+/* logo returns to the start of the hall */
+document.querySelector(".top .logo").onclick=e=>{
+  e.preventDefault();
+  hall.scrollTo({left:0,behavior:"smooth"});scrollTo({top:0,behavior:"smooth"});
+};
+
+/* ---- spotlight ---- */
+const light=document.getElementById("light");
+if(matchMedia("(pointer:fine)").matches&&!matchMedia("(prefers-reduced-motion:reduce)").matches){
+  addEventListener("pointermove",e=>{light.style.setProperty("--x",e.clientX+"px");light.style.setProperty("--y",e.clientY+"px")});
+}
+
+/* ---- painting details (description scrolls) ---- */
+const lb=document.getElementById("lb");let cur=0;
+function show(i){
+  cur=(i+WORKS.length)%WORKS.length;const p=WORKS[cur];
+  const im=document.getElementById("lbImg");im.src=p.img;im.alt=p.t;
+  document.getElementById("lbT").textContent=p.t;
+  document.getElementById("lbM").textContent=p.m;
+  fill(document.getElementById("lbD"),p.d);
+}
+function open(i){show(i);if(!lb.open)lb.showModal()}
+document.getElementById("prev").onclick=()=>show(cur-1);
+document.getElementById("next").onclick=()=>show(cur+1);
+document.getElementById("close").onclick=()=>lb.close();
+lb.addEventListener("click",e=>{if(e.target===lb)lb.close()});
+lb.addEventListener("keydown",e=>{
+  if(e.target.closest(".scroll"))return; /* let arrow keys scroll the text */
+  if(e.key==="ArrowLeft")show(cur-1);if(e.key==="ArrowRight")show(cur+1);
+});
+
+/* ---- character info (bio scrolls; shows the portrait; two clickable socials) ---- */
+const info=document.getElementById("info");let from=0;
+function meet(i){
+  from=i;const C=CHARS[i%CHARS.length];
+  const img=document.getElementById("cImg");img.src=C.photo||C.img;img.alt=C.name;
+  document.getElementById("cName").textContent=C.name;
+  const soc=document.getElementById("cSocial");
+  soc.replaceChildren("Socials: ");
+  (C.socials||[]).forEach((s,k)=>{
+    if(k)soc.append(" · ");
+    const a=document.createElement("a");
+    a.textContent=s.name;
+    a.href=s.url;
+    a.target="_blank";
+    a.rel="noopener noreferrer";
+    soc.append(a);
+  });
+  fill(document.getElementById("cBio"),C.bio);
+  info.showModal();
+}
+document.getElementById("cClose").onclick=()=>info.close();
+document.getElementById("cSee").onclick=()=>{info.close();open(from)};
+info.addEventListener("click",e=>{if(e.target===info)info.close()});
+</script>
+</body>
+</html>
